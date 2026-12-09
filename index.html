@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#ffffff">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="루틴">
+  <link rel="apple-touch-icon" href="icons/icon-180.png">
+  <link rel="icon" href="icons/icon-192.png">
+  <link rel="manifest" href="manifest.json">
+  <link rel="stylesheet" href="style.css">
+  <title>하루 루틴</title>
+</head>
+<body>
+  <header class="topbar">
+    <h1 id="title">오늘</h1>
+    <button id="addBtn" class="icon-btn" aria-label="습관 추가">＋</button>
+  </header>
+
+  <main id="view"></main>
+
+  <nav class="tabbar">
+    <button data-tab="today" class="active"><span>☑︎</span>오늘</button>
+    <button data-tab="tracker"><span>▦</span>트래커</button>
+    <button data-tab="settings"><span>⚙︎</span>설정</button>
+  </nav>
+
+  <dialog id="habitDialog">
+    <form id="habitForm" method="dialog">
+      <h2 id="dialogTitle">습관 추가</h2>
+      <label>이름
+        <input name="name" required maxlength="30" placeholder="예: 6시 기상" autocomplete="off">
+      </label>
+      <label>아이콘 (이모지, 선택)
+        <input name="icon" maxlength="4" placeholder="⏰" autocomplete="off">
+      </label>
+      <label>시간대
+        <select name="timeOfDay">
+          <option value="morning">아침</option>
+          <option value="afternoon">낮</option>
+          <option value="evening">저녁</option>
+          <option value="anytime">언제든</option>
+        </select>
+      </label>
+      <fieldset>
+        <legend>반복 요일</legend>
+        <div id="dayPicker" class="day-picker"></div>
+      </fieldset>
+      <div class="dialog-actions">
+        <button type="button" id="deleteHabit" class="danger" hidden>삭제</button>
+        <span class="spacer"></span>
+        <button type="button" id="cancelHabit" class="secondary">취소</button>
+        <button type="submit" class="primary">저장</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="scoreDialog">
+    <div class="score-body">
+      <h2 id="scoreTitle">기분</h2>
+      <div id="scorePicker" class="score-picker"></div>
+      <div class="dialog-actions">
+        <button type="button" data-score="clear" class="danger">지우기</button>
+        <span class="spacer"></span>
+        <button type="button" data-score="close" class="secondary">닫기</button>
+      </div>
+    </div>
+  </dialog>
+
+  <div id="toast" class="toast" hidden></div>
+
+  <script src="app.js"></script>
+</body>
+</html>
