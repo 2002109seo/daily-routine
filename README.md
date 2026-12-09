@@ -26,7 +26,18 @@
 
 개발 PC는 Windows, 사용 기기는 iPhone이라 네이티브 앱(Swift, Mac 필요) 대신 **PWA(Progressive Web App)**로 만들었습니다. Safari에서 홈 화면에 추가하면 앱처럼 실행되고, Service Worker 캐시로 오프라인에서도 동작합니다. 기록은 서버 없이 기기 안의 IndexedDB에 저장하며, JSON 백업 내보내기 · 가져오기를 지원합니다.
 
-**개인 프로젝트**로 기획, 디자인, 구현, 배포(GitHub Pages)를 모두 진행했습니다.
+**개인 프로젝트**로 기획부터 배포(GitHub Pages)까지 진행했으며, 구현은 AI 코딩 도구와 함께 했습니다.
+
+---
+
+## 🤖 AI 활용 개발
+
+이 프로젝트는 AI 코딩 도구(Claude Code)와 함께 개발했습니다.
+
+| 구분 | 내용 |
+|------|------|
+| **직접 한 일** | 요구사항과 기능 기획, 기술 선택(iPhone + Windows 환경에서 네이티브 앱 대신 PWA), 참고 디자인(스프레드시트형 대시보드) 선정과 화면 방향 결정, iPhone 실사용 테스트와 수정 요청, GitHub Pages 배포 |
+| **AI와 함께 한 일** | HTML · CSS · JavaScript 구현, IndexedDB 저장 구조, PWA 오프라인 처리(Service Worker) |
 
 ---
 
