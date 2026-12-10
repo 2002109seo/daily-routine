@@ -49,7 +49,7 @@ body.wide main { max-width: 1480px; }
 
 .tabbar {
   position: fixed; left: 0; right: 0; bottom: 0; z-index: 5;
-  display: grid; grid-template-columns: repeat(3, 1fr);
+  display: grid; grid-template-columns: repeat(4, 1fr);
   padding: 6px 8px calc(env(safe-area-inset-bottom) + 6px);
   background: var(--panel);
   border-top: 1px solid var(--line);
@@ -220,6 +220,83 @@ table.sheet td.sc.future { color: transparent; }
   .bars { height: 130px; }
   table.sheet th.d, table.sheet td.c { min-width: 26px; }
 }
+
+/* ---------- 가계부 ---------- */
+.exp-form { padding: 12px; display: flex; flex-direction: column; gap: 10px; }
+.exp-form input {
+  -webkit-user-select: text; user-select: text;
+  border: 1px solid var(--line); background: var(--soft); border-radius: 6px;
+  padding: 9px 11px; font-size: 16px; color: var(--text); min-width: 0;
+}
+.amt-row { display: flex; align-items: center; gap: 8px; }
+.amt-row input { flex: 1; font-size: 22px; font-weight: 700; text-align: right; color: var(--navy); }
+.amt-row span { font-weight: 700; color: var(--navy); }
+.cat-chips { display: grid; grid-template-columns: repeat(4, 1fr); gap: 5px; }
+.cat-chips button {
+  border: 1px solid var(--line); background: #fff; border-radius: 6px;
+  padding: 7px 2px; font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.cat-chips button.sel { background: var(--navy); color: #fff; border-color: var(--navy); font-weight: 700; }
+.exp-row2 { display: grid; grid-template-columns: 150px 1fr; gap: 6px; }
+.exp-form button.primary { padding: 11px; font-size: 15px; }
+
+.money-sum { display: grid; grid-template-columns: repeat(3, 1fr); }
+.money-sum > div { padding: 12px 6px; text-align: center; border-right: 1px solid var(--line); }
+.money-sum > div:last-child { border-right: none; }
+.money-sum span { display: block; font-size: 12px; color: var(--muted); font-weight: 600; }
+.money-sum b { display: block; font-size: 16px; color: var(--navy); margin-top: 4px; white-space: nowrap; }
+.budget { border-top: 1px solid var(--line); padding: 10px 12px; display: flex; flex-direction: column; gap: 6px; }
+.budget-t { display: flex; justify-content: space-between; font-size: 13px; }
+.budget-t span { color: var(--muted); }
+button.link { align-self: flex-start; border: none; background: none; padding: 0; color: var(--navy-2); font-size: 13px; text-decoration: underline; }
+b.up { color: var(--danger); }
+b.down { color: #2f7d4f; }
+
+.seg { display: grid; grid-template-columns: 1fr 1fr; border: 1px solid var(--navy); margin-bottom: 12px; background: #fff; }
+.seg button { border: none; background: none; padding: 9px; font-weight: 700; color: var(--navy); }
+.seg button.sel { background: var(--navy); color: #fff; }
+
+.period-nav { display: flex; align-items: center; justify-content: space-between; padding: 10px 12px 0; }
+.period-nav strong { font-size: 15px; color: var(--navy); }
+.period-nav button { border: 1px solid var(--line); background: #fff; border-radius: 4px; width: 36px; height: 30px; font-size: 18px; }
+.period-nav button:disabled { opacity: .3; }
+.period-total { text-align: center; padding: 10px 12px 4px; }
+.period-total > b { display: block; font-size: 28px; color: var(--navy); }
+.period-total span { font-size: 12px; color: var(--muted); }
+
+.mbars { display: flex; align-items: flex-end; gap: 6px; height: 130px; padding: 10px 12px 0; }
+.mbars.dense { gap: 2px; height: 110px; }
+.mbars .mb { flex: 1; height: 100%; display: flex; flex-direction: column; justify-content: flex-end; align-items: stretch; background: var(--weekend); position: relative; }
+.mbars .mb > div { background: var(--navy); min-height: 0; }
+.mbars .mb em {
+  font-style: normal; font-size: 10px; color: var(--navy); text-align: center;
+  position: absolute; left: 50%; transform: translateX(-50%); top: 2px;
+  background: rgba(255, 255, 255, .9); padding: 0 3px; border-radius: 3px; white-space: nowrap;
+}
+.mbars .mb em:empty { display: none; }
+.mbars .mb.today { outline: 1.5px solid var(--navy); outline-offset: 1px; }
+.axis.week span { font-size: 11px; }
+
+.sub-h { font-size: 12px; font-weight: 700; color: var(--navy); margin: 4px 0 6px; padding-bottom: 4px; border-bottom: 2px solid var(--navy); }
+.sub-h ~ .sub-h { margin-top: 14px; }
+.week-line, .cat-line { display: grid; align-items: center; gap: 8px; padding: 6px 0; font-size: 13px; border-bottom: 1px solid var(--line); }
+.week-line { grid-template-columns: 30px 82px 1fr auto; cursor: pointer; }
+.week-line.cur { font-weight: 700; }
+.week-line .wn { font-weight: 700; color: var(--navy); }
+.week-line .wr { color: var(--muted); font-size: 12px; }
+.cat-line { grid-template-columns: 92px 1fr 34px auto; }
+.cat-line .cp { font-size: 12px; color: var(--muted); text-align: right; }
+.week-line b, .cat-line b { text-align: right; min-width: 72px; }
+
+.day-h { display: flex; justify-content: space-between; background: var(--soft); padding: 6px 12px; font-size: 12px; font-weight: 700; color: var(--navy); border-bottom: 1px solid var(--line); }
+.exp-row { display: flex; align-items: center; gap: 10px; padding: 9px 12px; border-bottom: 1px solid var(--line); }
+.exp-row:last-child { border-bottom: none; }
+.exp-row .ic { font-size: 18px; width: 24px; text-align: center; }
+.exp-row .et { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.exp-row .et span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; font-size: 14px; }
+.exp-row .et small { font-size: 11px; color: var(--muted); }
+.exp-row b { font-size: 14px; white-space: nowrap; }
+.exp-row button { border: none; background: none; color: var(--muted); font-size: 14px; width: 28px; height: 28px; }
 
 /* ---------- 설정 ---------- */
 .manage-row { display: flex; align-items: center; gap: 8px; padding: 9px 12px; border-bottom: 1px solid var(--line); }

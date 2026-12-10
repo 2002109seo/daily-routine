@@ -14,7 +14,11 @@ const DAY_LABELS = ['일', '월', '화', '수', '목', '금', '토'];
 const DAY_ORDER = [1, 2, 3, 4, 5, 6, 0]; // 월요일부터 표시
 const TIMES = { morning: '아침', afternoon: '낮', evening: '저녁', anytime: '언제든' };
 const SCORES = { mood: '기분', motivation: '의욕' };
-const TAB_TITLES = { today: '오늘', tracker: '습관 트래커', settings: '설정' };
+const TAB_TITLES = { today: '오늘', tracker: '습관 트래커', money: '가계부', settings: '설정' };
+const CATS = {
+  food: ['🍚', '식비'], cafe: ['☕', '카페'], transport: ['🚌', '교통'], shopping: ['🛍️', '쇼핑'],
+  living: ['🏠', '생활'], culture: ['🎬', '문화'], health: ['💊', '의료'], etc: ['📦', '기타'],
+};
 const NAVY = '#1f2a44';
 const SAMPLE_HABITS = [
   { name: '6시 기상', icon: '⏰', timeOfDay: 'morning' },
@@ -32,8 +36,12 @@ let trackerMonth = monthStart(new Date());
 let editingId = null;
 let scoreTarget = null; // { date, kind }
 let lastRenderedDay = todayStr();
+let moneyMode = 'week';          // 'week' | 'month'
+let moneyAnchor = todayStr();    // 보고 있는 주/달 안의 아무 날짜
+let pickedCat = 'food';
 
-function emptyData() { return { version: 2, habits: [], records: {}, daily: {} }; }
+// expenses: [{ id, date: 'YYYY-MM-DD', amount: 원, cat, memo }], budget: 월 예산(원) 또는 0
+function emptyData() { return { version: 3, habits: [], records: {}, daily: {}, expenses: [], budget: 0 }; }
 
 /* ---------------- date helpers (로컬 시간 기준) ---------------- */
 function pad(n) { return String(n).padStart(2, '0'); }
@@ -63,7 +71,9 @@ function openDb() {
 function normalize(data) {
   data.records ||= {};
   data.daily ||= {};
-  data.version = 2;
+  if (!Array.isArray(data.expenses)) data.expenses = [];
+  data.budget = Number(data.budget) || 0;
+  data.version = 3;
   return data;
 }
 async function loadState() {
@@ -165,7 +175,7 @@ function render() {
   $('#title').textContent = TAB_TITLES[tab];
   document.body.classList.toggle('wide', tab === 'tracker');
   document.querySelectorAll('.tabbar button').forEach(b => b.classList.toggle('active', b.dataset.tab === tab));
-  ({ today: renderToday, tracker: renderTracker, settings: renderSettings })[tab]();
+  ({ today: renderToday, tracker: renderTracker, money: renderMoney, settings: renderSettings })[tab]();
 }
 
 function emptyState() {
@@ -389,6 +399,179 @@ function renderTracker() {
   if (th && wrap && th.offsetLeft > wrap.clientWidth - 40) wrap.scrollLeft = th.offsetLeft - wrap.clientWidth / 2;
 }
 
+/* ----- 가계부 ----- */
+function won(n) { return Math.round(n).toLocaleString('ko-KR') + '원'; }
+function wonShort(n) { // 막대 위 짧은 표기: 12,000 → 1.2만
+  if (n >= 10000) return (Math.round(n / 1000) / 10).toString() + '만';
+  return n ? Math.round(n).toLocaleString('ko-KR') : '';
+}
+function mondayOf(s) { const w = parseYmd(s).getDay(); return addDays(s, -((w + 6) % 7)); }
+function weekDates(s) { const mon = mondayOf(s); return Array.from({ length: 7 }, (_, i) => addDays(mon, i)); }
+function md(s) { const d = parseYmd(s); return `${d.getMonth() + 1}/${d.getDate()}`; }
+function sumRange(from, to) {
+  let t = 0;
+  for (const e of state.expenses) if (e.date >= from && e.date <= to) t += e.amount;
+  return t;
+}
+function catOf(e) { return CATS[e.cat] || CATS.etc; }
+
+function moneyBars(dates, byDate, labels) {
+  const max = Math.max(1, ...dates.map(d => byDate[d] || 0));
+  const today = todayStr();
+  return `<div class="mbars ${dates.length > 7 ? 'dense' : ''}">${dates.map(d => {
+    const v = byDate[d] || 0;
+    return `<div class="mb ${d === today ? 'today' : ''}" title="${md(d)} ${won(v)}">
+      <em>${dates.length <= 7 ? wonShort(v) : ''}</em><div style="height:${(v / max * 100).toFixed(1)}%"></div></div>`;
+  }).join('')}</div>${labels}`;
+}
+
+function catBreakdown(items, total) {
+  if (!items.length) return '';
+  const by = {};
+  for (const e of items) by[e.cat in CATS ? e.cat : 'etc'] = (by[e.cat in CATS ? e.cat : 'etc'] || 0) + e.amount;
+  const rows = Object.entries(by).sort((a, b) => b[1] - a[1]);
+  return `<div class="sub-h">카테고리별</div>${rows.map(([c, v]) => {
+    const p = total ? Math.round(v / total * 100) : 0;
+    return `<div class="cat-line"><span class="cn">${CATS[c][0]} ${CATS[c][1]}</span>
+      <span class="mbar"><div style="width:${p}%"></div></span><span class="cp">${p}%</span><b>${won(v)}</b></div>`;
+  }).join('')}`;
+}
+
+function renderMoney() {
+  const today = todayStr();
+  const thisWeek = weekDates(today);
+  const thisMonth = monthDates(monthStart(parseYmd(today)));
+  const todayTotal = sumRange(today, today);
+  const weekTotal = sumRange(thisWeek[0], thisWeek[6]);
+  const monthTotal = sumRange(thisMonth[0], thisMonth[thisMonth.length - 1]);
+
+  // 보고 있는 기간
+  const dates = moneyMode === 'week' ? weekDates(moneyAnchor) : monthDates(monthStart(parseYmd(moneyAnchor)));
+  const from = dates[0], to = dates[dates.length - 1];
+  const items = state.expenses.filter(e => e.date >= from && e.date <= to)
+    .sort((a, b) => b.date.localeCompare(a.date) || b.id.localeCompare(a.id));
+  const total = items.reduce((a, e) => a + e.amount, 0);
+  const byDate = {};
+  for (const e of items) byDate[e.date] = (byDate[e.date] || 0) + e.amount;
+
+  // 지난 기간과 비교
+  let prevTotal, label, prevName;
+  if (moneyMode === 'week') {
+    prevTotal = sumRange(addDays(from, -7), addDays(from, -1));
+    label = `${md(from)}(월) ~ ${md(to)}(일)`;
+    prevName = '지난주';
+  } else {
+    const m = monthStart(parseYmd(moneyAnchor));
+    const pm = monthDates(new Date(m.getFullYear(), m.getMonth() - 1, 1));
+    prevTotal = sumRange(pm[0], pm[pm.length - 1]);
+    label = `${m.getFullYear()}년 ${m.getMonth() + 1}월`;
+    prevName = '지난달';
+  }
+  const diff = total - prevTotal;
+  const diffText = prevTotal || total
+    ? `${prevName}보다 <b class="${diff > 0 ? 'up' : 'down'}">${diff === 0 ? '같아요' : won(Math.abs(diff)) + (diff > 0 ? ' 더 썼어요' : ' 덜 썼어요')}</b>`
+    : '';
+  const isCurrent = dates.includes(today);
+  const days = isCurrent ? dates.filter(d => d <= today).length : dates.length;
+
+  const labels = moneyMode === 'week'
+    ? `<div class="axis week">${dates.map(d => `<span>${DAY_LABELS[parseYmd(d).getDay()]}</span>`).join('')}</div>`
+    : axis(dates);
+
+  // 월간: 주별 합계 (월요일 시작, 그 달 날짜만)
+  let weekly = '';
+  if (moneyMode === 'month') {
+    const groups = [];
+    for (const d of dates) {
+      const k = mondayOf(d);
+      if (!groups.length || groups[groups.length - 1].k !== k) groups.push({ k, ds: [] });
+      groups[groups.length - 1].ds.push(d);
+    }
+    const sums = groups.map(g => g.ds.reduce((a, d) => a + (byDate[d] || 0), 0));
+    const max = Math.max(1, ...sums);
+    weekly = `<div class="sub-h">주별 합계</div>${groups.map((g, i) => `
+      <div class="week-line ${g.ds.includes(today) ? 'cur' : ''}" data-action="openWeek" data-date="${g.ds[0]}">
+        <span class="wn">${i + 1}주</span><span class="wr">${md(g.ds[0])}~${md(g.ds[g.ds.length - 1])}</span>
+        <span class="mbar"><div style="width:${(sums[i] / max * 100).toFixed(1)}%"></div></span><b>${won(sums[i])}</b></div>`).join('')}`;
+  }
+
+  // 내역 (날짜별)
+  let list = '';
+  let lastDate = '';
+  for (const e of items) {
+    if (e.date !== lastDate) {
+      lastDate = e.date;
+      const d = parseYmd(e.date);
+      list += `<div class="day-h"><span>${d.getMonth() + 1}월 ${d.getDate()}일 ${DAY_LABELS[d.getDay()]}</span><b>${won(byDate[e.date])}</b></div>`;
+    }
+    const [ic, cn] = catOf(e);
+    list += `<div class="exp-row"><span class="ic">${ic}</span>
+      <span class="et"><span>${esc(e.memo || cn)}</span>${e.memo ? `<small>${cn}</small>` : ''}</span>
+      <b>${won(e.amount)}</b>
+      <button data-action="delExp" data-id="${e.id}" aria-label="삭제">✕</button></div>`;
+  }
+  if (!list) list = `<div class="panel-b muted">이 기간에 쓴 돈이 없어요.</div>`;
+
+  const budget = state.budget;
+  const budgetLeft = budget - monthTotal;
+  const budgetPct = budget ? Math.min(100, Math.round(monthTotal / budget * 100)) : 0;
+
+  view.innerHTML = `
+    <section class="panel">
+      <div class="panel-h">지출 입력</div>
+      <form id="expForm" class="exp-form" autocomplete="off">
+        <div class="amt-row"><input name="amount" inputmode="numeric" placeholder="얼마 썼나요?" aria-label="금액"><span>원</span></div>
+        <div class="cat-chips">${Object.entries(CATS).map(([k, [ic, n]]) =>
+          `<button type="button" data-cat="${k}" class="${k === pickedCat ? 'sel' : ''}">${ic} ${n}</button>`).join('')}</div>
+        <div class="exp-row2">
+          <input type="date" name="date" value="${today}" max="${today}" aria-label="날짜">
+          <input name="memo" maxlength="30" placeholder="메모 (선택)" aria-label="메모">
+        </div>
+        <button type="submit" class="primary">추가</button>
+      </form>
+    </section>
+
+    <section class="panel">
+      <div class="panel-h">요약</div>
+      <div class="money-sum">
+        <div><span>오늘</span><b>${won(todayTotal)}</b></div>
+        <div><span>이번 주</span><b>${won(weekTotal)}</b></div>
+        <div><span>이번 달</span><b>${won(monthTotal)}</b></div>
+      </div>
+      <div class="budget">
+        ${budget ? `<div class="budget-t"><span>월 예산 ${won(budget)}</span>
+            <b class="${budgetLeft < 0 ? 'up' : ''}">${budgetLeft < 0 ? won(-budgetLeft) + ' 초과' : won(budgetLeft) + ' 남음'}</b></div>
+          <div class="mbar"><div style="width:${budgetPct}%;${budgetLeft < 0 ? 'background:var(--danger)' : ''}"></div></div>` : ''}
+        <button class="link" data-action="budget">${budget ? '예산 바꾸기' : '월 예산 설정하기'}</button>
+      </div>
+    </section>
+
+    <div class="seg">
+      <button data-action="moneyMode" data-mode="week" class="${moneyMode === 'week' ? 'sel' : ''}">주간</button>
+      <button data-action="moneyMode" data-mode="month" class="${moneyMode === 'month' ? 'sel' : ''}">월간</button>
+    </div>
+
+    <section class="panel">
+      <div class="panel-h">${moneyMode === 'week' ? '주간 지출' : '월간 지출'}</div>
+      <div class="period-nav">
+        <button data-action="moneyMove" data-dir="-1" aria-label="이전">‹</button>
+        <strong>${label}</strong>
+        <button data-action="moneyMove" data-dir="1" aria-label="다음" ${isCurrent ? 'disabled' : ''}>›</button>
+      </div>
+      <div class="period-total">
+        <b>${won(total)}</b>
+        <span>하루 평균 ${won(days ? total / days : 0)}${diffText ? ' · ' + diffText : ''}</span>
+      </div>
+      ${moneyBars(dates, byDate, labels)}
+      <div class="panel-b">${weekly}${catBreakdown(items, total)}</div>
+    </section>
+
+    <section class="panel">
+      <div class="panel-h">내역</div>
+      ${list}
+    </section>`;
+}
+
 /* ----- 설정 ----- */
 function renderSettings() {
   const habits = activeHabits();
@@ -414,7 +597,7 @@ function renderSettings() {
       </div></section>
     <section class="panel"><div class="panel-h">기타</div>
       <div class="panel-b"><button class="danger" data-action="reset">모든 데이터 삭제</button></div></section>
-    <div class="settings-note" style="text-align:center">하루 루틴 v1.1</div>`;
+    <div class="settings-note" style="text-align:center">하루 루틴 v1.2</div>`;
   updatePersistNote();
 }
 
@@ -556,10 +739,19 @@ document.querySelector('.tabbar').addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return;
   tab = b.dataset.tab;
   if (tab === 'tracker') trackerMonth = monthStart(new Date());
+  if (tab === 'money') moneyAnchor = todayStr();
   render();
   window.scrollTo(0, 0);
 });
-$('#addBtn').addEventListener('click', () => openHabitDialog());
+$('#addBtn').addEventListener('click', () => {
+  if (tab === 'money') { // 가계부 탭에서는 금액 입력칸으로
+    const amt = view.querySelector('#expForm [name=amount]');
+    window.scrollTo(0, 0);
+    if (amt) amt.focus();
+    return;
+  }
+  openHabitDialog();
+});
 
 view.addEventListener('change', e => {
   const k = e.target.dataset.change; if (!k) return;
@@ -569,7 +761,36 @@ view.addEventListener('change', e => {
   renderTracker();
 });
 
+// 가계부: 금액 입력 시 천 단위 쉼표
+view.addEventListener('input', e => {
+  if (e.target.name !== 'amount') return;
+  const digits = e.target.value.replace(/\D/g, '').replace(/^0+/, '').slice(0, 10);
+  e.target.value = digits ? Number(digits).toLocaleString('ko-KR') : '';
+});
+// 가계부: 지출 추가
+view.addEventListener('submit', e => {
+  if (e.target.id !== 'expForm') return;
+  e.preventDefault();
+  const f = e.target;
+  const amount = Number(f.amount.value.replace(/\D/g, ''));
+  if (!amount) { toast('금액을 입력해 주세요.'); f.amount.focus(); return; }
+  const date = /^\d{4}-\d{2}-\d{2}$/.test(f.date.value) ? f.date.value : todayStr();
+  state.expenses.push({ id: uid(), date, amount, cat: pickedCat, memo: f.memo.value.trim() });
+  saveState();
+  // 추가한 날짜가 보이는 기간으로 이동
+  const shown = moneyMode === 'week' ? weekDates(moneyAnchor) : monthDates(monthStart(parseYmd(moneyAnchor)));
+  if (!shown.includes(date)) moneyAnchor = date;
+  renderMoney();
+  toast(`${CATS[pickedCat][1]} ${won(amount)} 추가됨`);
+});
+
 view.addEventListener('click', e => {
+  const chip = e.target.closest('[data-cat]');
+  if (chip) {
+    pickedCat = chip.dataset.cat;
+    view.querySelectorAll('.cat-chips button').forEach(b => b.classList.toggle('sel', b === chip));
+    return;
+  }
   const el = e.target.closest('[data-action]'); if (!el) return;
   const h = el.dataset.id && state.habits.find(x => x.id === el.dataset.id);
   switch (el.dataset.action) {
@@ -616,6 +837,35 @@ view.addEventListener('click', e => {
     }
     case 'edit': openHabitDialog(h.id); break;
     case 'delete': if (deleteHabit(h.id)) renderSettings(); break;
+    case 'moneyMode': moneyMode = el.dataset.mode; moneyAnchor = todayStr(); renderMoney(); break;
+    case 'moneyMove': {
+      const dir = Number(el.dataset.dir);
+      if (moneyMode === 'week') moneyAnchor = addDays(mondayOf(moneyAnchor), 7 * dir);
+      else { const m = monthStart(parseYmd(moneyAnchor)); moneyAnchor = ymd(new Date(m.getFullYear(), m.getMonth() + dir, 1)); }
+      if (moneyAnchor > todayStr()) moneyAnchor = todayStr();
+      renderMoney();
+      break;
+    }
+    case 'openWeek': moneyMode = 'week'; moneyAnchor = el.dataset.date; renderMoney(); break;
+    case 'delExp': {
+      const x = state.expenses.find(v => v.id === el.dataset.id);
+      if (!x || !confirm(`${x.memo || catOf(x)[1]} ${won(x.amount)} 내역을 삭제할까요?`)) break;
+      state.expenses = state.expenses.filter(v => v.id !== x.id);
+      saveState();
+      const y = window.scrollY;
+      renderMoney();
+      window.scrollTo(0, y);
+      break;
+    }
+    case 'budget': {
+      const v = prompt('한 달 예산을 입력하세요 (원). 0을 넣으면 예산을 꺼요.', state.budget || '');
+      if (v === null) break;
+      const n = Number(String(v).replace(/\D/g, ''));
+      state.budget = n || 0;
+      saveState();
+      renderMoney();
+      break;
+    }
     case 'samples':
       SAMPLE_HABITS.forEach((s, i) => state.habits.push({
         id: uid(), ...s, color: NAVY, days: [0, 1, 2, 3, 4, 5, 6], order: Date.now() + i, created: todayStr(), archived: false,
